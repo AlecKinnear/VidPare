@@ -40,6 +40,13 @@ struct ExportSheet: View {
     )
   }
 
+  private var passthroughQualityNote: String {
+    if trimState.rotation == .none {
+      return "Passthrough: near-instant, lossless. Trim points snap to nearest keyframe."
+    }
+    return "Passthrough: near-instant, lossless. Trim points snap to nearest keyframe. Rotation is stored as display orientation."
+  }
+
   private var canExport: Bool {
     guard let capabilities else { return false }
     let resolved = capabilities.resolvedSelection(
@@ -86,18 +93,21 @@ struct ExportSheet: View {
         .fontWeight(.semibold)
 
       GroupBox("Trim") {
-        HStack {
-          Label(
-            TimeFormatter.preciseString(from: trimState.startTime),
-            systemImage: "arrow.right.to.line"
-          )
-          Spacer()
-          Label(
-            TimeFormatter.preciseString(from: trimState.endTime),
-            systemImage: "arrow.left.to.line"
-          )
-          Spacer()
-          Label(TimeFormatter.shortDuration(from: trimState.duration), systemImage: "clock")
+        VStack(alignment: .leading, spacing: 8) {
+          HStack {
+            Label(
+              TimeFormatter.preciseString(from: trimState.startTime),
+              systemImage: "arrow.right.to.line"
+            )
+            Spacer()
+            Label(
+              TimeFormatter.preciseString(from: trimState.endTime),
+              systemImage: "arrow.left.to.line"
+            )
+            Spacer()
+            Label(TimeFormatter.shortDuration(from: trimState.duration), systemImage: "clock")
+          }
+          Label("\(trimState.rotation.degrees)°", systemImage: "rotate.right")
         }
         .font(.caption)
         .monospacedDigit()
@@ -146,7 +156,7 @@ struct ExportSheet: View {
           }
 
           if trimState.qualityPreset.isPassthrough {
-            Text("Passthrough: near-instant, lossless. Trim points snap to nearest keyframe.")
+            Text(passthroughQualityNote)
               .font(.caption)
               .foregroundStyle(.secondary)
           } else {
@@ -293,6 +303,8 @@ struct ExportSheet: View {
     trimState.qualityPreset = resolved.quality
 
     let savePanel = NSSavePanel()
+    // AppKit saves the last directory per identifier. Open uses the default one.
+    savePanel.identifier = NSUserInterfaceItemIdentifier("save")
     savePanel.allowedContentTypes = [resolved.format.contentType]
     savePanel.nameFieldStringValue = exportFileName(for: resolved.format)
     savePanel.canCreateDirectories = true
@@ -328,7 +340,8 @@ struct ExportSheet: View {
           outputURL: url,
           sourceIsHEVC: document.isHEVC,
           sourceURL: document.url,
-          sourceFileType: document.sourceFileType
+          sourceFileType: document.sourceFileType,
+          rotation: trimState.rotation
         )
         exportResult = result
         NSSound(named: "Glass")?.play()

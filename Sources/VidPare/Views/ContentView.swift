@@ -19,6 +19,8 @@ struct ContentView: View {
     @State private var timeObserver: Any?
     @State private var isLoadingThumbnails = false
     @State private var currentSecurityScopedURL: URL?
+    @State private var isScrubPreview = false
+    @State private var scrubToken = 0
 
     init(initialFileURL: URL? = nil) {
       self.initialFileURL = initialFileURL
@@ -131,10 +133,14 @@ struct ContentView: View {
 
     private func videoEditorView(document: VideoDocument) -> some View {
         VStack(spacing: 0) {
-            // Video player
-            VideoPlayerView(player: player)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.black)
+            // Video player. AVPlayer already applies the source matrix; this adds the user quarter turns.
+            RotatedVideoPlayer(
+                player: player,
+                sourceSize: document.orientedSize,
+                rotation: trimState.rotation
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.black)
 
             Divider()
 
@@ -157,7 +163,9 @@ struct ContentView: View {
                 duration: document.duration,
                 currentTime: currentTime,
                 trimState: trimState,
-                onSeek: seek(to:)
+                onSeek: seek(to:),
+                onPreview: preview(_:),
+                onPreviewEnd: endPreview
             )
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
@@ -168,7 +176,7 @@ struct ContentView: View {
                     .font(.caption)
                     .lineLimit(1)
                 Spacer()
-                Text("\(document.formattedResolution) • \(document.codecName) • \(document.formattedFileSize)")
+                Text("\(document.formattedResolution(userRotation: trimState.rotation)) • \(document.codecName) • \(document.formattedFileSize)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -280,10 +288,16 @@ struct ContentView: View {
         removeTimeObserver()
         let interval = CMTime(seconds: 0.05, preferredTimescale: 600)
         timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { time in
+            guard !self.isScrubPreview else { return }
+            let playing = self.player.rate > 0
+            self.isPlaying = playing
+            // While paused, seek() owns the playhead. Applying this callback would drag a
+            // scrub back to an older frame.
+            guard playing else { return }
             self.currentTime = time
-            self.isPlaying = player.rate > 0
-            if self.isPlaying && self.trimState.isAtOrPastEnd(time) {
+            if self.trimState.isAtOrPastEnd(time) {
                 self.player.pause()
+                self.isPlaying = false
                 self.seek(to: self.trimState.startTime)
             }
         }
@@ -309,8 +323,39 @@ struct ContentView: View {
     }
 
     private func seek(to time: CMTime) {
-        player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero)
+        pauseForScrub()
         currentTime = time
+        player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero)
+    }
+
+    /// Moves the picture to `time` while a trim handle is dragged. The playhead stays put.
+    private func preview(_ time: CMTime) {
+        pauseForScrub()
+        scrubToken += 1
+        isScrubPreview = true
+        player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero)
+    }
+
+    /// Puts the picture back on the playhead. The flag stays set until this seek wins, so a
+    /// late preview frame cannot drag the playhead over to the handle.
+    private func endPreview() {
+        guard isScrubPreview else { return }
+        scrubToken += 1
+        let token = scrubToken
+        player.seek(to: currentTime, toleranceBefore: .zero, toleranceAfter: .zero) { _ in
+            DispatchQueue.main.async {
+                if self.scrubToken == token {
+                    self.isScrubPreview = false
+                }
+            }
+        }
+    }
+
+    private func pauseForScrub() {
+        if player.rate > 0 {
+            player.pause()
+            isPlaying = false
+        }
     }
 
     private func setInPoint() {

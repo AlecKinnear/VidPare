@@ -8,6 +8,7 @@ final class VideoDocument {
     let asset: AVURLAsset
     private(set) var duration: CMTime = .zero
     private(set) var naturalSize: CGSize = .zero
+    private(set) var preferredTransform: CGAffineTransform = .identity
     private(set) var codecName: String = "Unknown"
     private(set) var fileSize: Int64 = 0
     private(set) var fileName: String = ""
@@ -16,8 +17,22 @@ final class VideoDocument {
         ByteCountFormatter.string(fromByteCount: fileSize, countStyle: .file)
     }
 
-    var formattedResolution: String {
-        "\(Int(naturalSize.width))×\(Int(naturalSize.height))"
+    /// Display size after the source track matrix, before any extra user rotation.
+    var orientedSize: CGSize {
+        VideoRotation.displaySize(
+            naturalSize: naturalSize,
+            sourceTransform: preferredTransform,
+            userRotation: .none
+        )
+    }
+
+    func formattedResolution(userRotation: VideoRotation = .none) -> String {
+        let size = VideoRotation.displaySize(
+            naturalSize: naturalSize,
+            sourceTransform: preferredTransform,
+            userRotation: userRotation
+        )
+        return "\(Int(size.width.rounded()))×\(Int(size.height.rounded()))"
     }
 
     var isHEVC: Bool {
@@ -61,6 +76,7 @@ final class VideoDocument {
 
         self.duration = try await asset.load(.duration)
         self.naturalSize = try await videoTrack.load(.naturalSize)
+        self.preferredTransform = try await videoTrack.load(.preferredTransform)
 
         let descriptions = try await videoTrack.load(.formatDescriptions)
         if let desc = descriptions.first {

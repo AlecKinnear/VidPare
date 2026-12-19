@@ -33,6 +33,8 @@ PLIST_TEMPLATE="${ROOT_DIR}/scripts/release/Info.plist.template"
 PLIST_OUTPUT="${APP_DIR}/Contents/Info.plist"
 
 cp "${PLIST_TEMPLATE}" "${PLIST_OUTPUT}"
+"${ROOT_DIR}/scripts/release/make-app-icon.sh" "${DIST_DIR}/AppIcon.icns"
+cp "${DIST_DIR}/AppIcon.icns" "${APP_DIR}/Contents/Resources/AppIcon.icns"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier ${BUNDLE_ID}" "${PLIST_OUTPUT}"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${VERSION}" "${PLIST_OUTPUT}"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${BUILD_NUMBER}" "${PLIST_OUTPUT}"

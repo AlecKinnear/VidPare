@@ -54,6 +54,24 @@ final class SnapshotTests: XCTestCase {
     try snapshotView(view, size: CGSize(width: 900, height: 80))
   }
 
+  func testPlayerControls_rotated() throws {
+    let trimState = TrimState()
+    trimState.startTime = .zero
+    trimState.endTime = CMTime(seconds: 30, preferredTimescale: 600)
+    trimState.rotation = .clockwise90
+
+    let view = PlayerControlsView(
+      currentTime: CMTime(seconds: 10, preferredTimescale: 600),
+      duration: CMTime(seconds: 60, preferredTimescale: 600),
+      isPlaying: false,
+      trimState: trimState,
+      onPlayPause: {},
+      onSetInPoint: {},
+      onSetOutPoint: {}
+    )
+    try snapshotView(view, size: CGSize(width: 900, height: 80))
+  }
+
   // MARK: - TimelineView
 
   func testTimelineView_noThumbnails() throws {

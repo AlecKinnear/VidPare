@@ -6,6 +6,9 @@ enum AccessibilityID {
 
   // PlayerControlsView
   static let playPauseButton = "vidpare.playPause"
+  static let rotateLeftButton = "vidpare.rotateLeft"
+  static let rotateRightButton = "vidpare.rotateRight"
+  static let rotationAngle = "vidpare.rotationAngle"
   static let inPointButton = "vidpare.inPoint"
   static let outPointButton = "vidpare.outPoint"
 

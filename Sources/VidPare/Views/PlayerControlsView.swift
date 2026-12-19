@@ -35,6 +35,32 @@ struct PlayerControlsView: View {
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
 
+            Button(action: trimState.rotateCounterclockwise) {
+                Image(systemName: "rotate.left")
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.plain)
+            .help("Rotate left")
+            .accessibilityLabel("Rotate Left")
+            .accessibilityIdentifier(AccessibilityID.rotateLeftButton)
+
+            if trimState.rotation != .none {
+                Text("\(trimState.rotation.degrees)°")
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier(AccessibilityID.rotationAngle)
+            }
+
+            Button(action: trimState.rotateClockwise) {
+                Image(systemName: "rotate.right")
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.plain)
+            .help("Rotate right")
+            .accessibilityLabel("Rotate Right")
+            .accessibilityIdentifier(AccessibilityID.rotateRightButton)
+
             Spacer()
 
             // Trim info

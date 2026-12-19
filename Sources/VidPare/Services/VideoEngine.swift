@@ -43,7 +43,8 @@ final class VideoEngine {
         outputURL: URL,
         sourceIsHEVC: Bool = false,
         sourceURL: URL? = nil,
-        sourceFileType: AVFileType? = nil
+        sourceFileType: AVFileType? = nil,
+        rotation: VideoRotation = .none
     ) async throws -> ExportResult {
         let (requestedFormat, requestedQuality) = try await resolveRequestedSelection(
             asset: asset,
@@ -60,13 +61,20 @@ final class VideoEngine {
             }
         }
 
+        let prepared = try await prepareExportAsset(
+            asset: asset,
+            trimRange: trimRange,
+            rotation: rotation,
+            passthrough: requestedQuality.isPassthrough
+        )
         let tempOutputURL = temporaryOutputURL(for: outputURL)
         let session = try createExportSession(
-            asset: asset,
+            asset: prepared.asset,
             requestedQuality: requestedQuality,
             requestedFormat: requestedFormat,
-            trimRange: trimRange,
-            tempOutputURL: tempOutputURL
+            trimRange: prepared.timeRange,
+            tempOutputURL: tempOutputURL,
+            videoComposition: prepared.videoComposition
         )
         startProgressPolling()
 
@@ -227,12 +235,42 @@ final class VideoEngine {
         return (requestedFormat, requestedQuality)
     }
 
-    private func createExportSession(
+    private struct PreparedExport {
+        let asset: AVAsset
+        let timeRange: CMTimeRange
+        let videoComposition: AVVideoComposition?
+    }
+
+    private func prepareExportAsset(
         asset: AVURLAsset,
+        trimRange: CMTimeRange,
+        rotation: VideoRotation,
+        passthrough: Bool
+    ) async throws -> PreparedExport {
+        guard rotation != .none else {
+            return PreparedExport(asset: asset, timeRange: trimRange, videoComposition: nil)
+        }
+
+        let product = try await RotatedExportBuilder.make(
+            asset: asset,
+            trimRange: trimRange,
+            rotation: rotation,
+            passthrough: passthrough
+        )
+        return PreparedExport(
+            asset: product.asset,
+            timeRange: product.timeRange,
+            videoComposition: product.videoComposition
+        )
+    }
+
+    private func createExportSession(
+        asset: AVAsset,
         requestedQuality: QualityPreset,
         requestedFormat: ExportFormat,
         trimRange: CMTimeRange,
-        tempOutputURL: URL
+        tempOutputURL: URL,
+        videoComposition: AVVideoComposition?
     ) throws -> AVAssetExportSession {
         guard let session = AVAssetExportSession(asset: asset, presetName: requestedQuality.exportPreset) else {
             throw ExportError.sessionCreationFailed
@@ -241,6 +279,7 @@ final class VideoEngine {
         session.outputURL = tempOutputURL
         session.outputFileType = requestedFormat.fileType
         session.timeRange = trimRange
+        session.videoComposition = videoComposition
 
         self.exportSession = session
         self.isExporting = true

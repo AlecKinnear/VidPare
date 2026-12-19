@@ -4,6 +4,8 @@ APP_NAME     := VidPare
 BUILD_DIR    := .build
 DEBUG_BIN    := $(BUILD_DIR)/debug/$(APP_NAME)
 RELEASE_BIN  := $(BUILD_DIR)/release/$(APP_NAME)
+APP_BUNDLE   := dist/$(APP_NAME).app
+LOCAL_APP    := $(HOME)/Applications/$(APP_NAME).app
 SNAPSHOT_DIR := Tests/VidPareTests/__Snapshots__/SnapshotTests
 SCREENSHOT_DIR := docs/screenshots
 
@@ -23,6 +25,24 @@ build: ## Debug build
 .PHONY: build-release
 build-release: ## Optimized release build
 	swift build -c release $(V_FLAG)
+
+.PHONY: app
+app: build-release ## Native app for this Mac, installed to ~/Applications
+	rm -rf "$(APP_BUNDLE)"
+	mkdir -p "$(APP_BUNDLE)/Contents/MacOS" "$(APP_BUNDLE)/Contents/Resources"
+	cp "$(RELEASE_BIN)" "$(APP_BUNDLE)/Contents/MacOS/$(APP_NAME)"
+	chmod +x "$(APP_BUNDLE)/Contents/MacOS/$(APP_NAME)"
+	cp scripts/release/Info.plist.template "$(APP_BUNDLE)/Contents/Info.plist"
+	./scripts/release/make-app-icon.sh "$(CURDIR)/dist/AppIcon.icns"
+	cp dist/AppIcon.icns "$(APP_BUNDLE)/Contents/Resources/AppIcon.icns"
+	/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.vidpare.app" "$(APP_BUNDLE)/Contents/Info.plist"
+	/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 0.1.0-dev" "$(APP_BUNDLE)/Contents/Info.plist"
+	/usr/libexec/PlistBuddy -c "Set :CFBundleVersion 1" "$(APP_BUNDLE)/Contents/Info.plist"
+	codesign --force --sign - "$(APP_BUNDLE)"
+	mkdir -p "$(HOME)/Applications"
+	rm -rf "$(LOCAL_APP)"
+	cp -R "$(APP_BUNDLE)" "$(LOCAL_APP)"
+	codesign --force --sign - "$(LOCAL_APP)"
 
 .PHONY: build-universal
 build-universal: ## Universal (arm64 + x86_64) release build

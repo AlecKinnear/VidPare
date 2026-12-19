@@ -13,6 +13,7 @@ final class TrimState {
 
     var exportFormat: ExportFormat = .mp4H264
     var qualityPreset: QualityPreset = .passthrough
+    var rotation: VideoRotation = .none
 
     func reset(for videoDuration: CMTime) {
         let seconds = CMTimeGetSeconds(videoDuration)
@@ -21,6 +22,15 @@ final class TrimState {
             : .zero
         startTime = .zero
         endTime = sanitized
+        rotation = .none
+    }
+
+    func rotateClockwise() {
+        rotation = rotation.turned(clockwise: true)
+    }
+
+    func rotateCounterclockwise() {
+        rotation = rotation.turned(clockwise: false)
     }
 
     func isAtOrPastEnd(_ time: CMTime) -> Bool {
